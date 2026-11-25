@@ -164,3 +164,13 @@ pub async fn fetch_data(
 
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn get_app_version_returns_version_string() {
+        assert_eq!(get_app_version(), String::from(GIT_VERSION));
+    }
+}

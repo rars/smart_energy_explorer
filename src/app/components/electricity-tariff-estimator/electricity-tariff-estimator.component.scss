@@ -1,0 +1,51 @@
+.result {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.result header {
+  div {
+    display: flex;
+    flex-direction: column;
+    padding: 1rem;
+    border-radius: 0.5rem;
+    background: color-mix(in srgb, currentColor 8%, transparent);
+  }
+
+  strong {
+    font-size: 1.25rem;
+  }
+}
+
+.breakdown-row:not(:last-child) {
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+
+.skeleton-blur {
+  display: inline-block;
+  filter: blur(4px);
+  opacity: 0.45;
+  user-select: none;
+  pointer-events: none;
+  animation: skeleton-breathe 1.8s ease-in-out infinite;
+}
+
+.skeleton-blur--lg {
+  filter: blur(7px);
+}
+
+@keyframes skeleton-breathe {
+  0%, 100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 0.22;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-blur {
+    animation: none;
+    opacity: 0.35;
+  }
+}

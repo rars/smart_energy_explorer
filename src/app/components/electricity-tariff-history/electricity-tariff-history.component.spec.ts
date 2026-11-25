@@ -8,9 +8,8 @@ describe('ElectricityTariffHistoryComponent', () => {
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [ElectricityTariffHistoryComponent]
-    })
-    .compileComponents();
+      imports: [ElectricityTariffHistoryComponent],
+    }).compileComponents();
 
     fixture = TestBed.createComponent(ElectricityTariffHistoryComponent);
     component = fixture.componentInstance;

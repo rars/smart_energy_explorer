@@ -1,0 +1,265 @@
+<div class="h-full w-full flex flex-col overflow-auto">
+  <h2>Electricity Tariff Estimator</h2>
+  <p>
+    Apply a time-of-use tariff to your historical electricity use. Prices are
+    pence per kWh; times and day rules use London time. Best-effort estimates are made with the available data - missing or erroneous data, standing charges and VAT may cause differences.
+    Future energy usage may not match historical usage and consequently estimates are not predictive of future costs. Decisions should not be made solely on the basis of these estimates.
+  </p>
+
+  <div class="form-field-container flex gap-4">
+    <mat-form-field>
+      <mat-label>Date range</mat-label>
+      <mat-date-range-input [rangePicker]="picker">
+        <input
+          matStartDate
+          placeholder="Start date"
+          [formField]="dateForm.startDate"
+        />
+        <input
+          matEndDate
+          placeholder="End date"
+          [formField]="dateForm.endDate"
+        />
+      </mat-date-range-input>
+      <mat-datepicker-toggle matIconSuffix [for]="picker">
+      </mat-datepicker-toggle>
+      <mat-date-range-picker #picker></mat-date-range-picker>
+    </mat-form-field>
+
+    <mat-form-field>
+      <mat-label>All other times (p/kWh)</mat-label>
+      <input
+        matInput
+        type="number"
+        min="0"
+        step="0.01"
+        [value]="fallbackUnitPricePence()"
+        (input)="setFallbackPrice($any($event.target).value)"
+      />
+    </mat-form-field>
+
+    <mat-form-field>
+      <mat-label>Standing charge (p/day)</mat-label>
+      <input
+        matInput
+        type="number"
+        min="0"
+        step="0.01"
+        [value]="standingChargePence()"
+        (input)="setStandingCharge($any($event.target).value)"
+      />
+    </mat-form-field>
+  </div>
+
+  <h3>Time-of-use prices</h3>
+  <p class="-mt-2 opacity-75">
+    More specific day rules override everyday rules. Windows can span midnight.
+  </p>
+  <div>
+    @for (rate of rates(); track $index) {
+      <div class="flex items-center gap-4">
+        <mat-form-field>
+          <mat-label>From</mat-label>
+          <input
+            matInput
+            type="time"
+            [value]="timeFor(rate.startMinutes)"
+            (input)="
+              updateRate($index, 'startMinutes', $any($event.target).value)
+            "
+          />
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>To</mat-label>
+          <input
+            matInput
+            type="time"
+            [value]="timeFor(rate.endMinutes)"
+            (input)="
+              updateRate($index, 'endMinutes', $any($event.target).value)
+            "
+          />
+        </mat-form-field>
+        <mat-form-field>
+          <mat-label>Price (p/kWh)</mat-label>
+          <input
+            matInput
+            type="number"
+            min="0"
+            step="0.01"
+            [value]="rate.unitPricePence"
+            (input)="
+              updateRate($index, 'unitPricePence', $any($event.target).value)
+            "
+        /></mat-form-field>
+        <mat-form-field>
+          <mat-label>Day</mat-label>
+          <mat-select
+            [value]="rate.dayOfWeek ?? ''"
+            (selectionChange)="updateRate($index, 'dayOfWeek', $event.value)"
+          >
+            <mat-option value="">Every day</mat-option>
+            <mat-option [value]="0">Sunday</mat-option>
+            <mat-option [value]="1">Monday</mat-option>
+            <mat-option [value]="2">Tuesday</mat-option>
+            <mat-option [value]="3">Wednesday</mat-option>
+            <mat-option [value]="4">Thursday</mat-option>
+            <mat-option [value]="5">Friday</mat-option>
+            <mat-option [value]="6">Saturday</mat-option>
+          </mat-select>
+        </mat-form-field>
+        <button
+          mat-icon-button
+          type="button"
+          aria-label="Remove tariff window"
+          (click)="removeRate($index)"
+        >
+          <mat-icon>close</mat-icon>
+        </button>
+      </div>
+    }
+  </div>
+
+  <div class="mb-4">
+    <button mat-button type="button" (click)="addRate()" aria-label="Add tariff window">
+      <mat-icon>add</mat-icon>
+      Add time window
+    </button>
+  </div>
+
+  @let loading = tariffEstimate.isLoading();
+
+  @if (tariffEstimate.error()) {
+    <p>Error calculating the cost estimate.</p>
+  } @else {
+    @let estimate = tariffEstimate.value();
+
+    <section class="result flex flex-col items-start" aria-live="polite">
+      <header>
+        <div
+          class="summary-total flex flex-wrap items-baseline justify-between"
+        >
+          <span>Total estimated cost</span>
+          <strong class="total-value tabular-nums">
+            @if (loading || !estimate) {
+              £<span class="skeleton-blur" aria-hidden="true">12.34</span>
+            } @else {
+              {{
+                (estimate.totalStandingChargeCostPence +
+                  estimate.totalConsumptionCostPence) /
+                  100 | currency: 'GBP'
+              }}
+            }
+          </strong>
+        </div>
+
+        <dl class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div>
+            <dt>Consumption</dt>
+            <dd>
+              @if (loading || !estimate) {
+                £<span class="skeleton-blur" aria-hidden="true">12.34</span> kWh
+              } @else {
+                {{ estimate.totalConsumptionKwh | number: '1.2-2' }} kWh
+              }
+            </dd>
+          </div>
+
+          <div>
+            <dt>Consumption cost</dt>
+            <dd>
+              @if (loading || !estimate) {
+                £<span class="skeleton-blur" aria-hidden="true">12.34</span>
+              } @else {
+                {{ estimate.totalConsumptionCostPence / 100 | currency: 'GBP' }}
+              }
+            </dd>
+          </div>
+
+          <div>
+            <dt>Standing charge cost</dt>
+            <dd class="tabular-nums">
+              @if (loading || !estimate) {
+                £<span class="skeleton-blur" aria-hidden="true">12.34</span>
+              } @else {
+                {{
+                  estimate.totalStandingChargeCostPence / 100 | currency: 'GBP'
+                }}
+              }
+            </dd>
+          </div>
+
+          <div>
+            <dt>Average unit price</dt>
+            <dd>
+              @if (loading || !estimate) {
+                £<span class="skeleton-blur" aria-hidden="true">12.34</span>
+                p/kWh
+              } @else {
+                {{ estimate.averageUnitPricePence | number: '1.2-3' }} p/kWh
+              }
+            </dd>
+          </div>
+        </dl>
+      </header>
+
+      <div>
+        <h3>Cost breakdown</h3>
+
+        <ul>
+          @if (loading || !estimate) {
+            <li
+              class="breakdown-row flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5"
+              aria-hidden="true"
+            >
+              <div class="min-w-44">{{ formatRateLabel(null) }}</div>
+              <div class="flex flex-1 items-center justify-end gap-2">
+                <span class="skeleton-blur">12.34</span> kWh @
+                {{ fallbackUnitPricePence() | number: '1.2-2' }} p/kWh
+              </div>
+              <strong class="min-w-20 text-right">
+                £<span class="skeleton-blur">12.34</span>
+              </strong>
+            </li>
+            @for (rate of rates(); track $index) {
+              <li
+                class="breakdown-row flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5"
+                aria-hidden="true"
+              >
+                <div class="min-w-44">
+                  {{ formatRateLabel(rate) }}
+                </div>
+                <div class="flex flex-1 items-center justify-end gap-2">
+                  <span class="skeleton-blur">12.34</span> kWh @
+                  {{ rate.unitPricePence | number: '1.2-2' }} p/kWh
+                </div>
+                <strong class="min-w-20 text-right">
+                  £<span class="skeleton-blur">12.34</span>
+                </strong>
+              </li>
+            }
+          } @else {
+            @for (breakdown of costBreakdown(); track $index) {
+              <li
+                class="breakdown-row flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2.5"
+              >
+                <div class="min-w-44">
+                  {{ formatRateLabel(breakdown.rate) }}
+                </div>
+
+                <div class="flex flex-1 items-center justify-end gap-2">
+                  {{ breakdown.energyConsumedKwh | number: '1.2-2' }} kWh @
+                  {{ breakdown.unitPricePence | number: '1.2-2' }} p/kWh
+                </div>
+
+                <strong class="min-w-20 text-right">
+                  {{ breakdown.energyCostPence / 100 | currency: 'GBP' }}
+                </strong>
+              </li>
+            }
+          }
+        </ul>
+      </div>
+    </section>
+  }
+</div>
